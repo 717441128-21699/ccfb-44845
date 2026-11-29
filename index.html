@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>刻印力度训练台</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>刻印力度训练台 <span class="seal">印</span></h1>
+  <p class="sub">听刀识力 —— 把刻石的沙沙声,变成看得见的力度曲线</p>
+</header>
+
+<nav class="tabs">
+  <button data-page="calib" class="active">① 标定</button>
+  <button data-page="live">② 实时力度</button>
+  <button data-page="stone">③ 石种判别</button>
+  <button data-page="report">④ 作业报告</button>
+</nav>
+
+<main>
+  <!-- 标定页 -->
+  <section id="page-calib" class="page active">
+    <div class="card">
+      <h2>输入来源</h2>
+      <label>声音来源
+        <select id="srcKind">
+          <option value="synth" selected>合成演示音频(无麦克风也能体验)</option>
+          <option value="mic">麦克风(真实刻石)</option>
+        </select>
+      </label>
+      <label>印石
+        <select id="calibStone">
+          <option value="qingtian">青田石</option>
+          <option value="shoushan">寿山石</option>
+          <option value="balin">巴林石</option>
+        </select>
+      </label>
+      <label id="calibKnifeRow">刻刀
+        <select id="calibKnife">
+          <option value="flat">平口刀</option>
+          <option value="round">圆口刀</option>
+          <option value="wide">宽刃刀</option>
+        </select>
+      </label>
+      <p class="hint">换了石头、换了刀、麦克风挪了位置,都要重新标定一次。</p>
+    </div>
+
+    <div class="card">
+      <h2>第 0 步 · 环境噪声</h2>
+      <button id="btnNoise">测环境噪声(1.5 秒)</button>
+      <span id="noiseStatus" class="status"></span>
+    </div>
+
+    <div class="card">
+      <h2>第 1 步 · 三档力度标定</h2>
+      <p class="hint">每档录 3 秒。真实刻石时请匀速推刀,三档之间轻重差距尽量拉开。</p>
+      <div class="levels">
+        <div class="level"><button id="rec1">录入 轻档</button><span id="res1" class="status"></span></div>
+        <div class="level"><button id="rec2">录入 中档</button><span id="res2" class="status"></span></div>
+        <div class="level"><button id="rec3">录入 重档</button><span id="res3" class="status"></span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>第 2 步 · 生成换算模型</h2>
+      <button id="btnFit">生成标定模型</button>
+      <div id="fitResult" class="result"></div>
+    </div>
+  </section>
+
+  <!-- 实时力度页 -->
+  <section id="page-live" class="page">
+    <div class="card">
+      <h2>实时力度曲线</h2>
+      <div class="row">
+        <label>印石模型
+          <select id="liveStone">
+            <option value="qingtian">青田石</option>
+            <option value="shoushan">寿山石</option>
+            <option value="balin">巴林石</option>
+          </select>
+        </label>
+        <label>目标下限 <input id="rangeMin" type="number" value="1.5" step="0.1" min="0"></label>
+        <label>目标上限 <input id="rangeMax" type="number" value="2.5" step="0.1" min="0"></label>
+        <label class="chk"><input id="chkRecord" type="checkbox"> 记录为作业</label>
+      </div>
+      <div class="row">
+        <button id="btnLiveMic">麦克风开始</button>
+        <button id="btnLiveDemo">播放合成演示</button>
+        <button id="btnLiveStop" class="ghost">停止 / 保存</button>
+        <span id="liveStatus" class="status"></span>
+      </div>
+      <div id="liveCanvasWrap" class="canvas-wrap">
+        <canvas id="liveCanvas" height="220"></canvas>
+        <div class="now">
+          <span id="liveLamp" class="lamp"></span>
+          <span id="liveNow">—</span>
+          <small>当前力度</small>
+        </div>
+      </div>
+      <p id="liveStats" class="hint"></p>
+      <p class="hint">曲线越出绿色目标带即变红。特征提取与力度换算在 AudioWorklet 内每约 11ms 出一帧,端到端延迟远低于 100ms。</p>
+    </div>
+  </section>
+
+  <!-- 石种判别页 -->
+  <section id="page-stone" class="page">
+    <div class="card">
+      <h2>石种判别</h2>
+      <p class="hint">按频谱特征(对数质心、高频占比、低频占比、包络粗糙度)区分青田 / 寿山 / 巴林。模型用合成语料预训练。</p>
+      <div class="row">
+        <button id="btnPriors">初始化 / 重建判别模型</button>
+        <span id="priorsStatus" class="status"></span>
+      </div>
+      <div class="row">
+        <label>测试石种
+          <select id="stoneTestStone">
+            <option value="random" selected>随机</option>
+            <option value="qingtian">青田石</option>
+            <option value="shoushan">寿山石</option>
+            <option value="balin">巴林石</option>
+          </select>
+        </label>
+        <label>刻刀
+          <select id="stoneTestKnife">
+            <option value="flat">平口刀</option>
+            <option value="round">圆口刀</option>
+            <option value="wide">宽刃刀</option>
+          </select>
+        </label>
+        <button id="btnStoneSynth">播放测试音并判别</button>
+        <button id="btnStoneMic">用麦克风判别(3 秒)</button>
+      </div>
+      <div id="stoneResult" class="result"></div>
+    </div>
+  </section>
+
+  <!-- 作业报告页 -->
+  <section id="page-report" class="page">
+    <div class="card" id="reportEmpty">
+      <h2>作业报告</h2>
+      <p class="hint">还没有作业。到「实时力度」页勾选「记录为作业」,刻完点「停止 / 保存」。</p>
+    </div>
+    <div class="card" id="reportBody" hidden>
+      <h2>作业报告</h2>
+      <p id="sessionInfo" class="hint"></p>
+      <div class="stats">
+        <div><b id="statMean">—</b><span>平均力度</span></div>
+        <div><b id="statStd">—</b><span>标准差</span></div>
+        <div><b id="statCv">—</b><span>变异系数</span></div>
+        <div><b id="statScore">—</b><span>稳定度评分</span></div>
+        <div><b id="statInRange">—</b><span>达标率</span></div>
+      </div>
+      <canvas id="reportCanvas" height="240"></canvas>
+      <div class="row">
+        <button id="btnTeacher">生成老师示范曲线并对比</button>
+        <span id="teacherStats" class="status"></span>
+      </div>
+      <p id="verdict" class="verdict"></p>
+      <p class="hint">绿线:学员 · 棕线:老师 · 绿带:目标区间。稳定度 = 100 × (1 − 变异系数)。</p>
+    </div>
+  </section>
+</main>
+
+<footer>摩擦声特征提取与力度换算运行于 AudioWorklet · 音频采集回放走 Web Audio API · 演示与测试音频均为程序合成</footer>
+<script type="module" src="dist/src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "seal-force-trainer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node dist/test/verify.js",
+    "serve": "node tools/serve.mjs"
+  }
+}
